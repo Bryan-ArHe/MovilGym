@@ -1,0 +1,21 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+
+class ApiConstants {
+  static const String _pcLanIp = '10.113.218.80'; 
+
+  static String get baseUrl => kIsWeb
+      ? 'http://127.0.0.1:8000/api/v1'
+      : 'http://$_pcLanIp:8000/api/v1';
+
+  // Endpoints
+  static const String login = '/auth/login';
+  static const String register = '/auth/register';
+  static const String me = '/auth/me';
+  static const String anamnesis = '/anamnesis/';
+  static const String anamnesisMe = '/anamnesis/me';
+  static const String generarRutina = '/rutinas/generar';
+  static const String rutinaActiva = '/rutinas/activa';
+  static const String sesiones = '/sesiones/';
+  static const String evaluaciones = '/progreso/evaluaciones';
+  static const String resumenProgreso = '/progreso/resumen';
+}

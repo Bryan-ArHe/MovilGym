@@ -1,11 +1,18 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 class ApiConstants {
-  static const String _pcLanIp = '10.113.218.80'; 
+  // Cambia a true cuando despliegues tu backend en Render/Railway
+  static const bool _isProduction = true;
 
-  static String get baseUrl => kIsWeb
-      ? 'http://127.0.0.1:8000/api/v1'
-      : 'http://$_pcLanIp:8000/api/v1';
+  static const String _prodUrl = 'https://miprogreso.onrender.com/api/v1';
+  static const String _pcLanIp = '10.113.218.80';
+
+  static String get baseUrl {
+    if (_isProduction) return _prodUrl;
+    return kIsWeb
+        ? 'http://127.0.0.1:8000/api/v1'
+        : 'http://$_pcLanIp:8000/api/v1';
+  }
 
   // Endpoints
   static const String login = '/auth/login';

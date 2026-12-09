@@ -25,4 +25,7 @@ class ApiConstants {
   static const String sesiones = '/sesiones/';
   static const String evaluaciones = '/progreso/evaluaciones';
   static const String resumenProgreso = '/progreso/resumen';
+  static const String membresiaActiva = '/membresia/activa';
+  static const String membresiaCheckIn = '/membresia/check-in';
+  static const String membresiaAsignar = '/membresia/asignar';
 }

@@ -3,7 +3,9 @@ import '../core/api/api_client.dart';
 import '../core/api/api_constants.dart';
 import '../models/rutina_model.dart';
 import '../services/auth_service.dart';
+import '../widgets/ejercicio_tecnica_sheet.dart';
 import 'login_screen.dart';
+import 'pase_membresia_screen.dart';
 import 'progreso_screen.dart';
 import 'workout_screen.dart';
 
@@ -18,12 +20,35 @@ class _HomeScreenState extends State<HomeScreen> {
   final _client = ApiClient();
   RutinaModel? _rutina;
   bool _loading = true;
-  int _tabIndex = 0;
+  int _tabIndex = 0; // 0: Pase Elevation Gym, 1: Rutina, 2: Progreso
+  String _nombreUsuario = 'Socio Elevation Gym';
 
   @override
   void initState() {
     super.initState();
-    _cargarRutina();
+    _inicializarDatos();
+  }
+
+  Future<void> _inicializarDatos() async {
+    await Future.wait([
+      _cargarPerfilBasico(),
+      _cargarRutina(),
+    ]);
+  }
+
+  Future<void> _cargarPerfilBasico() async {
+    try {
+      final res = await _client.dio.get('/auth/me');
+      if (mounted && res.data != null) {
+        setState(() {
+          _nombreUsuario = res.data['nombre_completo'] ??
+              res.data['nombre'] ??
+              'Socio Elevation Gym';
+        });
+      }
+    } catch (_) {
+      // Mantiene el nombre por defecto si el endpoint /auth/me tiene otra ruta
+    }
   }
 
   Future<void> _cargarRutina() async {
@@ -65,45 +90,82 @@ class _HomeScreenState extends State<HomeScreen> {
     return {for (final d in diasOrdenados) d: mapa[d]!};
   }
 
+  Widget _buildBottomNav() {
+    return NavigationBar(
+      selectedIndex: _tabIndex,
+      onDestinationSelected: (i) => setState(() => _tabIndex = i),
+      destinations: const [
+        NavigationDestination(
+          icon: Icon(Icons.badge_outlined),
+          selectedIcon: Icon(Icons.badge),
+          label: 'Pase',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.fitness_center_outlined),
+          selectedIcon: Icon(Icons.fitness_center),
+          label: 'Rutina',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.show_chart),
+          label: 'Progreso',
+        ),
+      ],
+    );
+  }
+
+  Future<void> _cerrarSesion() async {
+    await AuthService().logout();
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (_tabIndex == 1) {
+    // PESTAÑA 0: Pase Digital Elevation Gym (CU-19)
+    if (_tabIndex == 0) {
+      return Scaffold(
+        body: PaseMembresiaScreen(
+          nombreUsuario: _nombreUsuario,
+          nombreRutinaHoy: _rutina?.splitTipo.toUpperCase(),
+          onIrARutina: () => setState(() => _tabIndex = 1),
+        ),
+        bottomNavigationBar: _buildBottomNav(),
+      );
+    }
+
+    // PESTAÑA 2: Progreso y Métricas
+    if (_tabIndex == 2) {
       return Scaffold(
         appBar: AppBar(
           title: const Text('Mi Progreso y Métricas'),
           actions: [
-            IconButton(
-              icon: const Icon(Icons.logout),
-              onPressed: () async {
-                await AuthService().logout();
-                if (!context.mounted) return;
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(builder: (_) => const LoginScreen()),
-                );
-              },
-            ),
+            IconButton(icon: const Icon(Icons.logout), onPressed: _cerrarSesion),
           ],
         ),
         body: const ProgresoScreen(),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _tabIndex,
-          onDestinationSelected: (i) => setState(() => _tabIndex = i),
-          destinations: const [
-            NavigationDestination(icon: Icon(Icons.fitness_center), label: 'Rutina'),
-            NavigationDestination(icon: Icon(Icons.show_chart), label: 'Progreso'),
-          ],
-        ),
+        bottomNavigationBar: _buildBottomNav(),
       );
     }
 
+    // PESTAÑA 1: Rutina Personalizada (CU-13 y CU-14)
     if (_loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return Scaffold(
+        body: const Center(child: CircularProgressIndicator()),
+        bottomNavigationBar: _buildBottomNav(),
+      );
     }
 
     if (_rutina == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Mi Plan de Entrenamiento')),
+        appBar: AppBar(
+          title: const Text('Mi Plan de Entrenamiento'),
+          actions: [
+            IconButton(icon: const Icon(Icons.logout), onPressed: _cerrarSesion),
+          ],
+        ),
         body: Center(
           child: FilledButton.icon(
             onPressed: _generarRutina,
@@ -111,14 +173,7 @@ class _HomeScreenState extends State<HomeScreen> {
             label: const Text('Generar Mi Rutina Personalizada'),
           ),
         ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _tabIndex,
-          onDestinationSelected: (i) => setState(() => _tabIndex = i),
-          destinations: const [
-            NavigationDestination(icon: Icon(Icons.fitness_center), label: 'Rutina'),
-            NavigationDestination(icon: Icon(Icons.show_chart), label: 'Progreso'),
-          ],
-        ),
+        bottomNavigationBar: _buildBottomNav(),
       );
     }
 
@@ -135,7 +190,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Text(_rutina!.nombre, style: const TextStyle(fontSize: 16)),
               Text(
                 'Split: ${_rutina!.splitTipo.toUpperCase()}',
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
               ),
             ],
           ),
@@ -147,14 +202,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             IconButton(
               icon: const Icon(Icons.logout),
-              onPressed: () async {
-                await AuthService().logout();
-                if (!context.mounted) return;
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(builder: (_) => const LoginScreen()),
-                );
-              },
+              onPressed: _cerrarSesion,
             ),
           ],
           bottom: TabBar(
@@ -174,25 +222,66 @@ class _HomeScreenState extends State<HomeScreen> {
                     itemBuilder: (context, index) {
                       final item = ejerciciosDia[index];
                       return Card(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        child: ListTile(
-                          leading: item.ejercicio.gifUrl != null
-                              ? ClipRRect(
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: Image.network(
-                                    item.ejercicio.gifUrl!,
-                                    width: 56,
-                                    height: 56,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) =>
-                                        const Icon(Icons.fitness_center),
+                        margin: const EdgeInsets.only(bottom: 12),
+                        child: Column(
+                          children: [
+                            ListTile(
+                              onTap: () => mostrarModalTecnicaEjercicio(
+                                context,
+                                item.ejercicio,
+                              ),
+                              leading: item.ejercicio.gifUrl != null
+                                  ? ClipRRect(
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Image.network(
+                                        item.ejercicio.gifUrl!,
+                                        width: 56,
+                                        height: 56,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, __, ___) =>
+                                            const Icon(Icons.fitness_center),
+                                      ),
+                                    )
+                                  : const Icon(Icons.fitness_center),
+                              title: Text(
+                                '${item.orden}. ${item.ejercicio.nombre}',
+                                style: const TextStyle(fontWeight: FontWeight.w600),
+                              ),
+                              subtitle: Text(
+                                '${item.seriesObjetivo} series × ${item.repsMin}-${item.repsMax} reps • RIR ${item.rirObjetivo} • ${item.descansoSegundos}s',
+                              ),
+                              trailing: const Icon(
+                                Icons.info_outline_rounded,
+                                size: 20,
+                              ),
+                            ),
+                            if (item.alternativas.isNotEmpty)
+                              Theme(
+                                data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                                child: ExpansionTile(
+                                  tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+                                  dense: true,
+                                  leading: const Icon(Icons.swap_horiz_rounded, size: 18),
+                                  title: Text(
+                                    'Alternativas si está ocupado (${item.alternativas.length})',
+                                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
                                   ),
-                                )
-                              : const Icon(Icons.fitness_center),
-                          title: Text('${item.orden}. ${item.ejercicio.nombre}'),
-                          subtitle: Text(
-                            '${item.seriesObjetivo} series × ${item.repsMin}-${item.repsMax} reps • RIR ${item.rirObjetivo} • Descanso ${item.descansoSegundos}s',
-                          ),
+                                  children: item.alternativas.map((alt) {
+                                    return ListTile(
+                                      dense: true,
+                                      contentPadding: const EdgeInsets.only(left: 32, right: 16),
+                                      title: Text(alt.nombre, style: const TextStyle(fontSize: 13)),
+                                      subtitle: Text(
+                                        'Equipo: ${alt.equipoRequerido ?? "variado"} · Ver técnica',
+                                        style: const TextStyle(fontSize: 11.5),
+                                      ),
+                                      trailing: const Icon(Icons.visibility_outlined, size: 17),
+                                      onTap: () => mostrarModalTecnicaEjercicio(context, alt),
+                                    );
+                                  }).toList(),
+                                ),
+                              ),
+                          ],
                         ),
                       );
                     },
@@ -227,14 +316,7 @@ class _HomeScreenState extends State<HomeScreen> {
             );
           }).toList(),
         ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _tabIndex,
-          onDestinationSelected: (i) => setState(() => _tabIndex = i),
-          destinations: const [
-            NavigationDestination(icon: Icon(Icons.fitness_center), label: 'Rutina'),
-            NavigationDestination(icon: Icon(Icons.show_chart), label: 'Progreso'),
-          ],
-        ),
+        bottomNavigationBar: _buildBottomNav(),
       ),
     );
   }

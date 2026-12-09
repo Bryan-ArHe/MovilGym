@@ -1,27 +1,42 @@
-class EjercicioResumen {
+class EjercicioModel {
   final int id;
   final String nombre;
   final String grupoMuscular;
+  final String patronMovimiento;
   final String mecanica;
   final String? equipoRequerido;
+  final List<String> musculosSecundarios;
+  final String? biomecanica;
+  final List<String> instrucciones;
+  final List<String> erroresComunes;
   final String? gifUrl;
 
-  EjercicioResumen({
+  EjercicioModel({
     required this.id,
     required this.nombre,
     required this.grupoMuscular,
+    this.patronMovimiento = 'general',
     required this.mecanica,
     this.equipoRequerido,
+    this.musculosSecundarios = const [],
+    this.biomecanica,
+    this.instrucciones = const [],
+    this.erroresComunes = const [],
     this.gifUrl,
   });
 
-  factory EjercicioResumen.fromJson(Map<String, dynamic> json) {
-    return EjercicioResumen(
-      id: json['id'],
-      nombre: json['nombre'],
-      grupoMuscular: json['grupo_muscular'],
-      mecanica: json['mecanica'],
+  factory EjercicioModel.fromJson(Map<String, dynamic> json) {
+    return EjercicioModel(
+      id: json['id'] as int,
+      nombre: json['nombre'] ?? '',
+      grupoMuscular: json['grupo_muscular'] ?? '',
+      patronMovimiento: json['patron_movimiento'] ?? 'general',
+      mecanica: json['mecanica'] ?? 'multiarticular',
       equipoRequerido: json['equipo_requerido'],
+      musculosSecundarios: List<String>.from(json['musculos_secundarios'] ?? []),
+      biomecanica: json['biomecanica'],
+      instrucciones: List<String>.from(json['instrucciones'] ?? []),
+      erroresComunes: List<String>.from(json['errores_comunes'] ?? []),
       gifUrl: json['gif_url'],
     );
   }
@@ -38,7 +53,8 @@ class RutinaEjercicioModel {
   final String? tempo;
   final int descansoSegundos;
   final String? notasTecnicas;
-  final EjercicioResumen ejercicio;
+  final EjercicioModel ejercicio;
+  final List<EjercicioModel> alternativas;
 
   RutinaEjercicioModel({
     required this.id,
@@ -52,21 +68,25 @@ class RutinaEjercicioModel {
     required this.descansoSegundos,
     this.notasTecnicas,
     required this.ejercicio,
+    this.alternativas = const [],
   });
 
   factory RutinaEjercicioModel.fromJson(Map<String, dynamic> json) {
     return RutinaEjercicioModel(
-      id: json['id'],
-      diaNumero: json['dia_numero'],
-      orden: json['orden'],
-      seriesObjetivo: json['series_objetivo'],
-      repsMin: json['reps_min'],
-      repsMax: json['reps_max'],
-      rirObjetivo: json['rir_objetivo'],
+      id: json['id'] as int,
+      diaNumero: json['dia_numero'] as int,
+      orden: json['orden'] as int,
+      seriesObjetivo: json['series_objetivo'] as int,
+      repsMin: json['reps_min'] as int,
+      repsMax: json['reps_max'] as int,
+      rirObjetivo: json['rir_objetivo'] as int,
       tempo: json['tempo'],
-      descansoSegundos: json['descanso_segundos'],
+      descansoSegundos: json['descanso_segundos'] as int,
       notasTecnicas: json['notas_tecnicas'],
-      ejercicio: EjercicioResumen.fromJson(json['ejercicio']),
+      ejercicio: EjercicioModel.fromJson(json['ejercicio'] as Map<String, dynamic>),
+      alternativas: (json['alternativas'] as List<dynamic>? ?? [])
+          .map((e) => EjercicioModel.fromJson(e as Map<String, dynamic>))
+          .toList(),
     );
   }
 }
@@ -90,13 +110,13 @@ class RutinaModel {
 
   factory RutinaModel.fromJson(Map<String, dynamic> json) {
     return RutinaModel(
-      id: json['id'],
-      usuarioId: json['usuario_id'],
-      nombre: json['nombre'],
-      splitTipo: json['split_tipo'],
-      activa: json['activa'],
-      ejercicios: (json['ejercicios'] as List)
-          .map((e) => RutinaEjercicioModel.fromJson(e))
+      id: json['id'] as int,
+      usuarioId: json['usuario_id'].toString(),
+      nombre: json['nombre'] ?? '',
+      splitTipo: json['split_tipo'] ?? '',
+      activa: json['activa'] ?? true,
+      ejercicios: (json['ejercicios'] as List<dynamic>? ?? [])
+          .map((e) => RutinaEjercicioModel.fromJson(e as Map<String, dynamic>))
           .toList(),
     );
   }

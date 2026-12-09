@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../core/theme/app_theme.dart';
 import '../models/rutina_model.dart';
 import '../models/sesion_model.dart';
 import '../services/sesion_service.dart';
+import '../widgets/ejercicio_tecnica_sheet.dart';
 
 class _SerieEditable {
   final int numeroSerie;
@@ -45,7 +47,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
   int _fatigaPercibida = 7;
   bool _guardando = false;
 
-  // Temporizador de descanso
   Timer? _restTimer;
   int _segundosRestantes = 0;
 
@@ -92,6 +93,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
   }
 
   Future<void> _finalizarEntrenamiento() async {
+    FocusScope.of(context).unfocus();
     final List<SerieRegistroModel> seriesCompletadas = [];
 
     for (final item in widget.ejercicios) {
@@ -116,7 +118,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Marca al menos una serie como completada antes de guardar.'),
-          backgroundColor: Colors.orange,
+          backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
         ),
       );
       return;
@@ -141,7 +144,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('¡Entrenamiento guardado con éxito!'),
-          backgroundColor: Colors.green,
+          backgroundColor: AppTheme.emeraldAccent,
+          behavior: SnackBarBehavior.floating,
         ),
       );
       Navigator.pop(context, true);
@@ -151,6 +155,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
         SnackBar(
           content: Text(e.toString().replaceAll('Exception: ', '')),
           backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
         ),
       );
     } finally {
@@ -162,15 +167,18 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('Entrenamiento • Día ${widget.diaNumero}'),
+        title: Text('Entrenamiento · Día ${widget.diaNumero}'),
         actions: [
           if (_segundosRestantes > 0)
             Padding(
               padding: const EdgeInsets.only(right: 12),
               child: ActionChip(
-                avatar: const Icon(Icons.timer, size: 18),
-                label: Text('${_segundosRestantes}s'),
-                backgroundColor: Colors.deepOrange.shade100,
+                avatar: const Icon(Icons.timer_rounded, size: 18, color: Colors.black),
+                label: Text(
+                  '${_segundosRestantes}s',
+                  style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900),
+                ),
+                backgroundColor: AppTheme.yellowAccent,
                 onPressed: () {
                   _restTimer?.cancel();
                   setState(() => _segundosRestantes = 0);
@@ -187,88 +195,155 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
             return Card(
               margin: const EdgeInsets.only(bottom: 16),
               child: Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      item.ejercicio.nombre,
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${item.orden}. ${item.ejercicio.nombre}',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Meta: ${item.seriesObjetivo} × ${item.repsMin}-${item.repsMax} reps • RIR ${item.rirObjetivo} • ${item.descansoSegundos}s',
+                                style: const TextStyle(color: Colors.white60, fontSize: 12.5),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Ver técnica y GIF',
+                          icon: const Icon(Icons.info_outline_rounded, color: AppTheme.yellowAccent),
+                          onPressed: () => mostrarModalTecnicaEjercicio(context, item.ejercicio),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Meta: ${item.seriesObjetivo} × ${item.repsMin}-${item.repsMax} reps • RIR ${item.rirObjetivo} • Descanso ${item.descansoSegundos}s',
-                      style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
-                    ),
-                    const Divider(height: 20),
+                    const Divider(height: 20, color: Colors.white12),
                     ...series.map((s) {
                       final repsActual = int.tryParse(s.repsCtrl.text) ?? 0;
                       final subeCarga = s.completada &&
                           repsActual >= item.repsMax &&
                           s.rir <= item.rirObjetivo;
 
+                      final Color rowBg = subeCarga
+                          ? AppTheme.emeraldAccent.withOpacity(0.18)
+                          : s.completada
+                              ? AppTheme.yellowAccent.withOpacity(0.14)
+                              : AppTheme.inputFill;
+
+                      final Color borderCol = subeCarga
+                          ? AppTheme.emeraldAccent
+                          : s.completada
+                              ? AppTheme.yellowAccent.withOpacity(0.7)
+                              : Colors.white10;
+
                       return Container(
                         margin: const EdgeInsets.only(bottom: 8),
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                         decoration: BoxDecoration(
-                          color: subeCarga
-                              ? Colors.green.shade50
-                              : s.completada
-                                  ? Colors.deepOrange.shade50
-                                  : Colors.grey.shade100,
-                          borderRadius: BorderRadius.circular(8),
+                          color: rowBg,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: borderCol),
                         ),
-                        child: Row(
+                        child: Column(
                           children: [
-                            SizedBox(
-                              width: 28,
-                              child: Text(
-                                'S${s.numeroSerie}',
-                                style: const TextStyle(fontWeight: FontWeight.bold),
-                              ),
+                            Row(
+                              children: [
+                                SizedBox(
+                                  width: 30,
+                                  child: Text(
+                                    'S${s.numeroSerie}',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w900,
+                                      color: subeCarga
+                                          ? AppTheme.emeraldAccent
+                                          : (s.completada ? AppTheme.yellowAccent : Colors.white70),
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: TextField(
+                                    controller: s.pesoCtrl,
+                                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                                    decoration: const InputDecoration(
+                                      labelText: 'Kg',
+                                      isDense: true,
+                                      contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: TextField(
+                                    controller: s.repsCtrl,
+                                    keyboardType: TextInputType.number,
+                                    onChanged: (_) => setState(() {}),
+                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                                    decoration: const InputDecoration(
+                                      labelText: 'Reps',
+                                      isDense: true,
+                                      contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                DropdownButton<int>(
+                                  value: s.rir,
+                                  dropdownColor: AppTheme.cardDark,
+                                  underline: const SizedBox(),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13,
+                                  ),
+                                  items: [0, 1, 2, 3, 4]
+                                      .map((r) => DropdownMenuItem(value: r, child: Text('RIR $r')))
+                                      .toList(),
+                                  onChanged: (v) => setState(() => s.rir = v!),
+                                ),
+                                Checkbox(
+                                  value: s.completada,
+                                  activeColor: subeCarga ? AppTheme.emeraldAccent : AppTheme.yellowAccent,
+                                  checkColor: Colors.black,
+                                  onChanged: (val) {
+                                    setState(() => s.completada = val ?? false);
+                                    if (val == true) {
+                                      _iniciarDescanso(item.descansoSegundos);
+                                    }
+                                  },
+                                ),
+                              ],
                             ),
-                            Expanded(
-                              child: TextField(
-                                controller: s.pesoCtrl,
-                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                decoration: const InputDecoration(
-                                  labelText: 'Kg',
-                                  isDense: true,
-                                  border: OutlineInputBorder(),
+                            if (subeCarga)
+                              const Padding(
+                                padding: EdgeInsets.only(top: 4),
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.trending_up_rounded, size: 14, color: AppTheme.emeraldAccent),
+                                    SizedBox(width: 6),
+                                    Text(
+                                      'Doble progresión alcanzada: ¡Sube +2.5 kg la próxima sesión!',
+                                      style: TextStyle(
+                                        color: AppTheme.emeraldAccent,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: TextField(
-                                controller: s.repsCtrl,
-                                keyboardType: TextInputType.number,
-                                onChanged: (_) => setState(() {}),
-                                decoration: const InputDecoration(
-                                  labelText: 'Reps',
-                                  isDense: true,
-                                  border: OutlineInputBorder(),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            DropdownButton<int>(
-                              value: s.rir,
-                              underline: const SizedBox(),
-                              items: [0, 1, 2, 3, 4]
-                                  .map((r) => DropdownMenuItem(value: r, child: Text('RIR $r')))
-                                  .toList(),
-                              onChanged: (v) => setState(() => s.rir = v!),
-                            ),
-                            Checkbox(
-                              value: s.completada,
-                              onChanged: (val) {
-                                setState(() => s.completada = val ?? false);
-                                if (val == true) {
-                                  _iniciarDescanso(item.descansoSegundos);
-                                }
-                              },
-                            ),
                           ],
                         ),
                       );
@@ -280,11 +355,26 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
           }),
           Card(
             child: Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Fatiga percibida de la sesión (RPE): $_fatigaPercibida / 10'),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Fatiga percibida (RPE)',
+                        style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+                      ),
+                      Text(
+                        '$_fatigaPercibida / 10',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w900,
+                          color: AppTheme.yellowAccent,
+                        ),
+                      ),
+                    ],
+                  ),
                   Slider(
                     value: _fatigaPercibida.toDouble(),
                     min: 1,
@@ -297,7 +387,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                     controller: _notasCtrl,
                     decoration: const InputDecoration(
                       labelText: 'Notas de la sesión (opcional)',
-                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.edit_note_rounded),
                     ),
                   ),
                 ],
@@ -305,17 +395,19 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: _guardando ? null : _finalizarEntrenamiento,
-            style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
-            icon: _guardando
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                  )
-                : const Icon(Icons.check_circle),
-            label: const Text('Finalizar y Guardar Sesión'),
+          SizedBox(
+            height: 52,
+            child: FilledButton.icon(
+              onPressed: _guardando ? null : _finalizarEntrenamiento,
+              icon: _guardando
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                    )
+                  : const Icon(Icons.check_circle_rounded),
+              label: const Text('FINALIZAR Y GUARDAR SESIÓN'),
+            ),
           ),
           const SizedBox(height: 24),
         ],

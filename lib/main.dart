@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'core/storage/token_storage.dart';
+import 'core/theme/app_theme.dart';
+import 'screens/anamnesis_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'services/auth_service.dart';
-import 'screens/anamnesis_screen.dart';
 
 void main() {
   runApp(const MovilGymApp());
@@ -15,12 +16,9 @@ class MovilGymApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'MovilGym SaaS',
+      title: 'MovilGym · Elevation Gym',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorSchemeSeed: Colors.deepOrange,
-        useMaterial3: true,
-      ),
+      theme: AppTheme.darkElevationTheme,
       home: const SplashRouter(),
     );
   }
@@ -65,8 +63,30 @@ class _SplashRouterState extends State<SplashRouter> {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(child: CircularProgressIndicator()),
+    return Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: Image.asset(
+                'assets/images/elevation_gym_logo.png',
+                height: 92,
+                width: 92,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Icon(
+                  Icons.fitness_center_rounded,
+                  size: 64,
+                  color: AppTheme.yellowAccent,
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            const CircularProgressIndicator(color: AppTheme.yellowAccent),
+          ],
+        ),
+      ),
     );
   }
 }

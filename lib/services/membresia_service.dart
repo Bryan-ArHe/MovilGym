@@ -1,6 +1,7 @@
 import '../core/api/api_client.dart';
 import '../core/api/api_constants.dart';
 import '../models/membresia_model.dart';
+import '../models/panel_dueno_model.dart';
 
 class MembresiaService {
   final _client = ApiClient();
@@ -19,14 +20,25 @@ class MembresiaService {
     return MembresiaModel.fromJson(res.data as Map<String, dynamic>);
   }
 
-  Future<MembresiaModel> activarPase({int diasTotales = 30}) async {
+  Future<PanelDuenoModel> obtenerPanelDueno() async {
+    final res = await _client.dio.get(ApiConstants.membresiaPanelAdmin);
+    return PanelDuenoModel.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<MembresiaModel> activarPaseParaAlumno({
+    required String usuarioId,
+    required String metodoPago, // 'efectivo' | 'qr'
+    int diasTotales = 30,
+    int monto = 0,
+  }) async {
     final res = await _client.dio.post(
       ApiConstants.membresiaAsignar,
       data: {
-        'gimnasio_nombre': 'Elevation Gym',
-        'gimnasio_direccion': '4° y 5° anillo Colorada · C/ Cunumisita',
+        'usuario_id': usuarioId,
         'dias_totales': diasTotales,
         'atiende_domingos': false,
+        'metodo_pago': metodoPago,
+        'monto': monto,
       },
     );
     return MembresiaModel.fromJson(res.data as Map<String, dynamic>);

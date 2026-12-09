@@ -28,4 +28,5 @@ class ApiConstants {
   static const String membresiaActiva = '/membresia/activa';
   static const String membresiaCheckIn = '/membresia/check-in';
   static const String membresiaAsignar = '/membresia/asignar';
+  static const String membresiaPanelAdmin = '/membresia/admin/panel';
 }

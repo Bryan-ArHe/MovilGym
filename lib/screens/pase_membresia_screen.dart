@@ -244,7 +244,7 @@ class _PaseMembresiaScreenState extends State<PaseMembresiaScreen> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Activa tu tarjeta digital de 30 sesiones (Lunes a Sábado) para registrar tu asistencia.',
+              'Cancela tu mensualidad en recepción (efectivo o QR) para que el dueño active tus 30 sesiones.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.white60, fontSize: 13),
             ),
@@ -256,19 +256,9 @@ class _PaseMembresiaScreenState extends State<PaseMembresiaScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
-              onPressed: () async {
-                setState(() => _cargando = true);
-                try {
-                  final nuevo = await _service.activarPase();
-                  if (mounted) setState(() => _membresia = nuevo);
-                } catch (e) {
-                  _mostrarSnack(e.toString(), isError: true);
-                } finally {
-                  if (mounted) setState(() => _cargando = false);
-                }
-              },
-              icon: const Icon(Icons.add_card_rounded),
-              label: const Text('Activar Pase 30 Días', style: TextStyle(fontWeight: FontWeight.bold)),
+              onPressed: _cargarMembresia,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Actualizar estado', style: TextStyle(fontWeight: FontWeight.bold)),
             ),
           ],
         ),

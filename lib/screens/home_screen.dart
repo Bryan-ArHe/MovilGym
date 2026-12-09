@@ -36,20 +36,19 @@ class _HomeScreenState extends State<HomeScreen> {
     ]);
   }
 
-  Future<void> _cargarPerfilBasico() async {
-    try {
-      final res = await _client.dio.get('/auth/me');
-      if (mounted && res.data != null) {
-        setState(() {
-          _nombreUsuario = res.data['nombre_completo'] ??
-              res.data['nombre'] ??
-              'Socio Elevation Gym';
-        });
-      }
-    } catch (_) {
-      // Mantiene el nombre por defecto si el endpoint /auth/me tiene otra ruta
+bool _esAdmin = false;
+
+Future<void> _cargarPerfilBasico() async {
+  try {
+    final usuario = await AuthService().getMe();
+    if (mounted) {
+      setState(() {
+        _nombreUsuario = '${usuario.nombres} ${usuario.apellidos}'.trim();
+        _esAdmin = usuario.rolNombre == 'admin';
+      });
     }
-  }
+  } catch (_) {}
+}
 
   Future<void> _cargarRutina() async {
     setState(() => _loading = true);

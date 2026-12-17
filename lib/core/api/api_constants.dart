@@ -29,4 +29,13 @@ class ApiConstants {
   static const String membresiaCheckIn = '/membresia/check-in';
   static const String membresiaAsignar = '/membresia/asignar';
   static const String membresiaPanelAdmin = '/membresia/admin/panel';
+  static const String perfilMe = '/perfil/me';
+  static const String perfilPassword = '/perfil/me/password';
+  static const String perfilPreferencias = '/perfil/me/preferencias';
+
+  static String reemplazarEjercicio(int rutinaId, int rutinaEjercicioId) =>
+      '/api/v1/rutinas/$rutinaId/ejercicios/$rutinaEjercicioId/reemplazar';
+
+  static String modoHoy(int rutinaId, int diaNumero, int minutosHoy) =>
+      '/api/v1/rutinas/$rutinaId/dias/$diaNumero/modo-hoy?minutos_hoy=$minutosHoy';
 }

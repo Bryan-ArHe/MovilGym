@@ -6,6 +6,7 @@ import '../services/auth_service.dart';
 import '../widgets/ejercicio_tecnica_sheet.dart';
 import 'login_screen.dart';
 import 'pase_membresia_screen.dart';
+import 'perfil_screen.dart';
 import 'progreso_screen.dart';
 import 'workout_screen.dart';
 
@@ -20,8 +21,9 @@ class _HomeScreenState extends State<HomeScreen> {
   final _client = ApiClient();
   RutinaModel? _rutina;
   bool _loading = true;
-  int _tabIndex = 0; // 0: Pase Elevation Gym, 1: Rutina, 2: Progreso
+  int _tabIndex = 0; // 0: Pase, 1: Rutina, 2: Progreso, 3: Perfil
   String _nombreUsuario = 'Socio Elevation Gym';
+  bool _esAdmin = false;
 
   @override
   void initState() {
@@ -36,19 +38,17 @@ class _HomeScreenState extends State<HomeScreen> {
     ]);
   }
 
-bool _esAdmin = false;
-
-Future<void> _cargarPerfilBasico() async {
-  try {
-    final usuario = await AuthService().getMe();
-    if (mounted) {
-      setState(() {
-        _nombreUsuario = '${usuario.nombres} ${usuario.apellidos}'.trim();
-        _esAdmin = usuario.rolNombre == 'admin';
-      });
-    }
-  } catch (_) {}
-}
+  Future<void> _cargarPerfilBasico() async {
+    try {
+      final usuario = await AuthService().getMe();
+      if (mounted) {
+        setState(() {
+          _nombreUsuario = '${usuario.nombres} ${usuario.apellidos}'.trim();
+          _esAdmin = usuario.rolNombre == 'admin';
+        });
+      }
+    } catch (_) {}
+  }
 
   Future<void> _cargarRutina() async {
     setState(() => _loading = true);
@@ -92,7 +92,11 @@ Future<void> _cargarPerfilBasico() async {
   Widget _buildBottomNav() {
     return NavigationBar(
       selectedIndex: _tabIndex,
-      onDestinationSelected: (i) => setState(() => _tabIndex = i),
+      onDestinationSelected: (i) {
+        setState(() => _tabIndex = i);
+        // Al volver a la pestaña Rutina, recarga por si el usuario regeneró desde Perfil
+        if (i == 1) _cargarRutina();
+      },
       destinations: const [
         NavigationDestination(
           icon: Icon(Icons.badge_outlined),
@@ -108,6 +112,11 @@ Future<void> _cargarPerfilBasico() async {
           icon: Icon(Icons.show_chart),
           label: 'Progreso',
         ),
+        NavigationDestination(
+          icon: Icon(Icons.person_outline),
+          selectedIcon: Icon(Icons.person),
+          label: 'Perfil',
+        ),
       ],
     );
   }
@@ -119,6 +128,95 @@ Future<void> _cargarPerfilBasico() async {
       context,
       MaterialPageRoute(builder: (_) => const LoginScreen()),
     );
+  }
+
+  Future<void> _abrirModoHoy(int dia) async {
+    int minutosHoy = 35;
+
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Modo Hoy'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('¿Cuánto tiempo tienes hoy? $minutosHoy min'),
+              Slider(
+                value: minutosHoy.toDouble(),
+                min: 20,
+                max: 90,
+                divisions: 14,
+                label: '$minutosHoy min',
+                onChanged: (v) => setDialogState(() => minutosHoy = v.round()),
+              ),
+              const Text(
+                'Se ajustarán series y descansos solo para esta sesión, sin cambiar tu rutina base.',
+                style: TextStyle(fontSize: 12),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Ajustar y ver'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmar != true || _rutina == null) return;
+
+    try {
+      final res = await _client.dio.get(
+        ApiConstants.modoHoy(_rutina!.id, dia, minutosHoy),
+      );
+      final ejerciciosAjustados = (res.data['ejercicios'] as List<dynamic>? ?? []);
+
+      if (!mounted) return;
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        builder: (ctx) => DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.7,
+          maxChildSize: 0.9,
+          builder: (_, controller) => ListView(
+            controller: controller,
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(
+                'Día $dia · Modo Hoy ($minutosHoy min)',
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 12),
+              ...ejerciciosAjustados.map((ej) {
+                final ss = ej['superserie'] != null ? '[${ej['superserie']}] ' : '';
+                return Card(
+                  child: ListTile(
+                    title: Text('$ss${ej['nombre']}'),
+                    subtitle: Text(
+                      '${ej['series_objetivo']} series × ${ej['reps_min']}-${ej['reps_max']} reps • ${ej['descanso_segundos']}s descanso',
+                    ),
+                  ),
+                );
+              }),
+            ],
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error al cargar Modo Hoy: $e')),
+      );
+    }
   }
 
   @override
@@ -145,6 +243,14 @@ Future<void> _cargarPerfilBasico() async {
           ],
         ),
         body: const ProgresoScreen(),
+        bottomNavigationBar: _buildBottomNav(),
+      );
+    }
+
+    // PESTAÑA 3: Perfil de Usuario
+    if (_tabIndex == 3) {
+      return Scaffold(
+        body: const PerfilScreen(),
         bottomNavigationBar: _buildBottomNav(),
       );
     }
@@ -288,27 +394,41 @@ Future<void> _cargarPerfilBasico() async {
                 ),
                 Padding(
                   padding: const EdgeInsets.all(16),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => WorkoutScreen(
-                              rutinaId: _rutina!.id,
-                              diaNumero: dia,
-                              ejercicios: ejerciciosDia,
-                            ),
-                          ),
-                        );
-                      },
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: () => _abrirModoHoy(dia),
+                          icon: const Icon(Icons.timer_outlined, size: 18),
+                          label: const Text('Modo Hoy: ajustar por tiempo'),
+                        ),
                       ),
-                      icon: const Icon(Icons.play_arrow),
-                      label: Text('Iniciar Entrenamiento • Día $dia'),
-                    ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => WorkoutScreen(
+                                  rutinaId: _rutina!.id,
+                                  diaNumero: dia,
+                                  ejercicios: ejerciciosDia,
+                                ),
+                              ),
+                            );
+                          },
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                          ),
+                          icon: const Icon(Icons.play_arrow),
+                          label: Text('Iniciar Entrenamiento • Día $dia'),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

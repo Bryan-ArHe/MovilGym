@@ -33,6 +33,7 @@ class ApiConstants {
   static const String perfilPassword = '/perfil/me/password';
   static const String perfilPreferencias = '/perfil/me/preferencias';
 
+  // Rutinas
   static String reemplazarEjercicio(int rutinaId, int rutinaEjercicioId) =>
       '/api/v1/rutinas/$rutinaId/ejercicios/$rutinaEjercicioId/reemplazar';
 
